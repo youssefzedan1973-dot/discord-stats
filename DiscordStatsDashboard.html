@@ -1,0 +1,745 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Discord stats</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Personal Discord activity dashboard. Paste the stats exported by the Discord Stats plugin for Sunbird and see voice time, messages, replies, games, people and servers with charts and a sortable people table. Also called Discord wrapped or usage statistics. Switch between Arabic (right-to-left) and English, and customize the colors. Example data shown first.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: a calm reading column. Totals first, then one section each for voice, chat, games and people. */
+  :root {
+    --bg: #f2f3f8;
+    --surface: #ffffff;
+    --surface2: #f6f7fb;
+    --line: #e0e3ee;
+    --fg: #161824;
+    --muted: #596077;
+    --accent: #4a5bd8;
+    --voice: #0e9783;
+    --chat: #4a6fe0;
+    --game: #d4791f;
+    --on-accent: #ffffff;
+    --f-body: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+    --f-num: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d0f16; --surface: #151823; --surface2: #1a1e2b; --line: #272c3c;
+      --fg: #eceef7; --muted: #8e95ac; --accent: #8e9cff;
+      --voice: #3ecfb4; --chat: #7e9bff; --game: #f2a650;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d0f16; --surface: #151823; --surface2: #1a1e2b; --line: #272c3c;
+    --fg: #eceef7; --muted: #8e95ac; --accent: #8e9cff;
+    --voice: #3ecfb4; --chat: #7e9bff; --game: #f2a650;
+    color-scheme: dark;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--f-body);
+    font-size: 15px;
+    line-height: 1.6;
+    padding-block: 20px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  h1, h2, h3 { margin: 0; line-height: 1.25; text-wrap: balance; }
+  h1 { font-size: 26px; font-weight: 700; }
+  h2 { font-size: 19px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  h2::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--dot, var(--accent)); flex: none; }
+  h3 { font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0.01em; }
+  p { margin: 0; }
+  [hidden] { display: none !important; }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .top { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 14px; font-size: 14px; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 18px; display: grid; gap: 12px; }
+  .panel ol { margin: 0; padding-inline-start: 20px; color: var(--muted); font-size: 14px; }
+  .panel textarea { width: 100%; min-height: 110px; resize: vertical; background: var(--surface2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-family: var(--f-num); font-size: 12px; direction: ltr; text-align: left; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .msg { font-size: 13px; min-height: 1.4em; }
+  .msg.bad { color: #d4493a; }
+  :root[data-theme="dark"] .msg.bad { color: #ff7a6b; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .msg.bad { color: #ff7a6b; } }
+
+  .banner { border: 1px dashed var(--accent); border-radius: 10px; padding: 10px 14px; margin-bottom: 18px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+
+  .range { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+  .chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 16px; font-size: 14px; }
+  .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; margin-bottom: 30px; }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+  .tile .k { color: var(--muted); font-size: 13px; }
+  .tile .v { font-family: var(--f-num); font-size: 28px; font-weight: 500; margin: 2px 0; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+  .tile .s { color: var(--muted); font-size: 13px; }
+  .tile.voice .v { color: var(--voice); }
+  .tile.chat .v { color: var(--chat); }
+  .tile.game .v { color: var(--game); }
+
+  section.block { margin-bottom: 38px; display: grid; gap: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; display: grid; gap: 12px; align-content: start; }
+  .card.wide { grid-column: 1 / -1; }
+  .empty { color: var(--muted); font-size: 14px; }
+  .note { color: var(--muted); font-size: 13px; }
+
+  .chart { direction: ltr; }
+  .chart svg { display: block; width: 100%; height: auto; }
+  .chart text { fill: var(--muted); font-family: var(--f-num); font-size: 10px; }
+  .chart .grid-l { stroke: var(--line); stroke-width: 1; }
+
+  .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+  .bars li { display: grid; grid-template-columns: minmax(70px, 32%) 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
+  .bars .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .bars .track { display: flex; height: 10px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .bars .track i { display: block; height: 100%; }
+  .bars .track i.alt { opacity: 0.45; }
+  .bars .val { font-family: var(--f-num); font-size: 12px; color: var(--muted); unicode-bidi: isolate; white-space: nowrap; }
+
+  .stack { display: flex; height: 16px; border-radius: 4px; overflow: hidden; background: var(--surface2); }
+  .stack i { display: block; height: 100%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; }
+  .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--c); margin-inline-end: 6px; }
+  .legend b { font-family: var(--f-num); font-weight: 500; unicode-bidi: isolate; }
+
+  dl.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px 20px; margin: 0; }
+  dl.facts div { min-width: 0; }
+  dl.facts dt { color: var(--muted); font-size: 13px; }
+  dl.facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+  details.game { border-top: 1px solid var(--line); padding: 10px 0; }
+  details.game:first-of-type { border-top: 0; }
+  details.game summary { cursor: pointer; display: grid; grid-template-columns: minmax(90px, 30%) 1fr auto; gap: 10px; align-items: center; list-style: none; font-size: 14px; }
+  details.game summary::-webkit-details-marker { display: none; }
+  details.game .inner { padding: 12px 0 4px; display: grid; gap: 8px; }
+
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: start; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; background: none; border-left: 0; border-right: 0; border-top: 0; }
+  th button { background: none; border: 0; padding: 0; color: inherit; font-size: inherit; }
+  th button[aria-sort] { color: var(--fg); font-weight: 600; }
+  td.n { font-family: var(--f-num); font-size: 13px; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+  input.search { width: min(100%, 280px); background: var(--surface2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; }
+
+  .opts { display: grid; gap: 8px; }
+  .opts > .k { color: var(--muted); font-size: 13px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+  .preset { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px 6px 10px; font-size: 14px; }
+  .preset[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .dots { display: inline-flex; }
+  .dots i { width: 12px; height: 12px; border-radius: 50%; margin-inline-end: -4px; border: 1.5px solid var(--surface); }
+  .pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
+  .pickers label { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--line); background: var(--surface2); border-radius: 8px; padding: 6px 10px; font-size: 14px; }
+  .pickers input[type="color"] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
+  .panel h3.ph { color: var(--fg); font-size: 16px; }
+
+  @media (prefers-reduced-motion: no-preference) { .bars .track i { transition: width 0.4s ease; } }
+</style>
+
+<div class="wrap" dir="rtl" lang="ar" id="wrap">
+  <header class="top">
+    <div>
+      <h1 data-ar="إحصائيات ديسكورد" data-en="Discord stats">إحصائيات ديسكورد</h1>
+      <p class="sub" id="sub"></p>
+    </div>
+    <div class="tools">
+      <button class="btn" id="btnLang" type="button">English</button>
+      <button class="btn" id="btnColors" type="button" aria-expanded="false" data-ar="الألوان" data-en="Colors">الألوان</button>
+      <button class="btn primary" id="btnImport" type="button" data-ar="استيراد بياناتي" data-en="Import my data">استيراد بياناتي</button>
+    </div>
+  </header>
+
+  <section class="panel" id="colorPanel" hidden>
+    <h3 class="ph" data-ar="تخصيص الألوان" data-en="Customize colors">تخصيص الألوان</h3>
+    <div class="opts"><span class="k" data-ar="المظهر" data-en="Mode">المظهر</span><div class="presets" id="modes"></div></div>
+    <div class="opts"><span class="k" data-ar="ألوان جاهزة" data-en="Presets">ألوان جاهزة</span><div class="presets" id="presets"></div></div>
+    <div class="opts"><span class="k" data-ar="ألوان مخصصة" data-en="Custom colors">ألوان مخصصة</span>
+      <div class="pickers">
+        <label><span data-ar="اللون الأساسي" data-en="Accent">اللون الأساسي</span><input type="color" id="c-accent" data-key="accent"></label>
+        <label><span data-ar="الفويس" data-en="Voice">الفويس</span><input type="color" id="c-voice" data-key="voice"></label>
+        <label><span data-ar="الشات" data-en="Chat">الشات</span><input type="color" id="c-chat" data-key="chat"></label>
+        <label><span data-ar="الألعاب" data-en="Games">الألعاب</span><input type="color" id="c-game" data-key="game"></label>
+        <label><span data-ar="الخلفية" data-en="Background">الخلفية</span><input type="color" id="c-bg" data-key="bg"></label>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn" id="btnResetColors" type="button" data-ar="رجوع للأصلي" data-en="Reset colors">رجوع للأصلي</button>
+      <button class="btn" id="btnCloseColors" type="button" data-ar="إغلاق" data-en="Close">إغلاق</button>
+    </div>
+  </section>
+
+  <section class="panel" id="importPanel" hidden>
+    <h3 data-ar="ازاي تجيب بياناتك" data-en="How to get your data">ازاي تجيب بياناتك</h3>
+    <ol>
+      <li data-ar="في ديسكورد افتح Settings ثم Sunbird ثم Discord Stats." data-en="In Discord open Settings, then Sunbird, then Discord Stats.">في ديسكورد افتح Settings ثم Sunbird ثم Discord Stats.</li>
+      <li data-ar="اضغط Copy export for the dashboard." data-en="Press Copy export for the dashboard.">اضغط Copy export for the dashboard.</li>
+      <li data-ar="الصق الناتج هنا واضغط عرض. البيانات بتتعالج في المتصفح بس ومبتتبعتش لأي مكان." data-en="Paste the result here and press Show. Your data is processed in the browser only and is never sent anywhere.">الصق الناتج هنا واضغط عرض. البيانات بتتعالج في المتصفح بس ومبتتبعتش لأي مكان.</li>
+    </ol>
+    <textarea id="paste" data-ar-aria="الصق التصدير هنا" data-en-aria="Paste the export here" aria-label="الصق التصدير هنا" placeholder='{"app":"discord-stats", ...}' spellcheck="false"></textarea>
+    <div class="row">
+      <button class="btn primary" id="btnShow" type="button" data-ar="عرض" data-en="Show">عرض</button>
+      <label class="btn"><span data-ar="فتح ملف JSON" data-en="Open a JSON file">فتح ملف JSON</span><input type="file" id="file" accept=".json,application/json" hidden></label>
+      <button class="btn" id="btnClose" type="button" data-ar="إلغاء" data-en="Cancel">إلغاء</button>
+      <span class="msg" id="importMsg" role="status"></span>
+    </div>
+  </section>
+
+  <div class="banner" id="banner" hidden>
+    <span data-ar="الأرقام دي أمثلة تجريبية مش بياناتك. استورد بياناتك عشان تشوف إحصائياتك الحقيقية." data-en="These numbers are examples, not your data. Import your data to see your real stats.">الأرقام دي أمثلة تجريبية مش بياناتك. استورد بياناتك عشان تشوف إحصائياتك الحقيقية.</span>
+  </div>
+
+  <nav class="range" id="range" aria-label="الفترة"></nav>
+  <main id="out"></main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (s) { return document.querySelector(s); };
+  var lang = "ar";
+  try { var sl = localStorage.getItem("ds-lang"); if (sl === "en" || sl === "ar") lang = sl; } catch (e) { /* ignore */ }
+  function L(ar, en) { return lang === "en" ? en : ar; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function zeros(n) { return new Array(n).fill(0); }
+  function fmtN(n) { return Math.round(n || 0).toLocaleString("en-US"); }
+  function fmtT(sec) {
+    sec = Math.round(sec || 0);
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+    if (h) return h + L("س", "h") + (m ? " " + m + L("د", "m") : "");
+    if (m) return m + L("د", "m");
+    return sec ? sec + L("ث", "s") : "0";
+  }
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function dayStr(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parseDay(k) { var p = k.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+
+  function emptyDay() {
+    return {
+      m: { dm: {}, gs: {}, gc: {}, rp: {}, rr: {}, men: 0, chars: 0, att: 0, sent: 0, h: zeros(24) },
+      v: { t: 0, g: {}, c: {}, w: {}, s: { um: 0, mu: 0, df: 0, sv: 0 }, h: zeros(24), n: 0, cam: 0, str: 0, snd: 0 },
+      p: {}, pw: {}, mu: {}
+    };
+  }
+  function merge(into, from) {
+    for (var k in from) {
+      var v = from[k];
+      if (typeof v === "number") into[k] = (into[k] || 0) + v;
+      else if (Array.isArray(v)) {
+        var a = Array.isArray(into[k]) ? into[k] : (into[k] = []);
+        for (var i = 0; i < v.length; i++) a[i] = (a[i] || 0) + (v[i] || 0);
+      } else if (v && typeof v === "object") merge(into[k] && typeof into[k] === "object" ? into[k] : (into[k] = {}), v);
+    }
+    return into;
+  }
+
+  var S = { data: null, keys: [], names: { u: {}, g: {}, c: {}, dm: {} }, anchor: "", range: "30", sample: false, sortKey: "voice", sortDir: -1, filter: "", cur: null };
+
+  /* ---------- names ---------- */
+  function tail(id) { return String(id).slice(-4); }
+  function uName(id) { return (S.names.u && S.names.u[id]) || L("مستخدم …", "User …") + tail(id); }
+  function gName(id) { return id === "dm" ? L("المكالمات والخاص", "Calls & DMs") : (S.names.g && S.names.g[id]) || L("سيرفر …", "Server …") + tail(id); }
+  function cName(id) {
+    var n = S.names.c && S.names.c[id];
+    if (S.names.dm && S.names.dm[id]) return n || L("محادثة …", "Chat …") + tail(id);
+    return n ? "#" + n : L("روم …", "Channel …") + tail(id);
+  }
+
+  /* ---------- range ---------- */
+  function rangeInfo(r) {
+    var end = parseDay(S.anchor);
+    var start;
+    if (r === "all") start = S.keys.length ? parseDay(S.keys[0]) : end;
+    else start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - (r === "1" ? 0 : r === "7" ? 6 : 29));
+    var cal = [];
+    for (var d = new Date(start); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) cal.push(dayStr(d));
+    return cal;
+  }
+  function sumDays(cal) {
+    var t = emptyDay(), n = 0;
+    cal.forEach(function (k) { var d = S.data.days[k]; if (d) { merge(t, d); n++; } });
+    t._active = n;
+    return t;
+  }
+
+  /* ---------- drawing ---------- */
+  function niceMax(v) {
+    if (v <= 0) return 1;
+    var p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+  }
+  // vals in seconds for kind "time", plain numbers for "count".
+  function columns(vals, labels, color, kind, every) {
+    var W = 640, H = 170, pl = 46, pr = 6, pt = 10, pb = 22;
+    var raw = Math.max.apply(null, vals.concat([0]));
+    var unit = 1, suffix = "";
+    if (kind === "time") { unit = raw >= 7200 ? 3600 : 60; suffix = unit === 3600 ? L("س", "h") : L("د", "m"); }
+    var max = niceMax(raw / unit);
+    var plotW = W - pl - pr, plotH = H - pt - pb, n = Math.max(vals.length, 1);
+    var step = plotW / n, bw = Math.max(1, Math.min(28, step * 0.72));
+    var out = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + L("رسم بياني", "Chart") + '">';
+    [0, 0.5, 1].forEach(function (f) {
+      var y = pt + plotH - plotH * f;
+      out += '<line class="grid-l" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '"/>';
+      var lab = max * f;
+      out += '<text x="' + (pl - 6) + '" y="' + (y + 3) + '" text-anchor="end">' + (kind === "time" ? (Math.round(lab * 10) / 10) + suffix : fmtN(lab)) + "</text>";
+    });
+    vals.forEach(function (v, i) {
+      var h = (v / unit / max) * plotH;
+      var x = pl + step * i + (step - bw) / 2;
+      if (h > 0) out += '<rect x="' + x.toFixed(1) + '" y="' + (pt + plotH - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(h, 1).toFixed(1) + '" rx="1.5" fill="var(--' + color + ')"/>';
+    });
+    var ev = every || Math.max(1, Math.ceil(n / 6));
+    labels.forEach(function (l, i) {
+      if (i % ev === 0) out += '<text x="' + (pl + step * i + step / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(l) + "</text>";
+    });
+    return out + "</svg>";
+  }
+  function bucket(vals, labels, size) {
+    if (size <= 1) return { vals: vals, labels: labels };
+    var v = [], l = [];
+    for (var i = 0; i < vals.length; i += size) {
+      var s = 0;
+      for (var j = i; j < Math.min(i + size, vals.length); j++) s += vals[j];
+      v.push(s); l.push(labels[i]);
+    }
+    return { vals: v, labels: l };
+  }
+  function series(cal, pick, color, kind) {
+    var vals = cal.map(function (k) { var d = S.data.days[k]; return d ? pick(d) || 0 : 0; });
+    var labels = cal.map(function (k) { return k.slice(5); });
+    var size = cal.length > 400 ? 30 : cal.length > 120 ? 7 : 1;
+    var b = bucket(vals, labels, size);
+    return '<div class="chart">' + columns(b.vals, b.labels, color, kind) + "</div>" +
+      (size > 1 ? '<p class="note">' + L("كل عمود = ", "Each bar = ") + (size === 7 ? L("أسبوع", "1 week") : L("30 يوم", "30 days")) + "</p>" : "");
+  }
+  function top(obj, n, filterFn) {
+    return Object.keys(obj || {}).map(function (k) { return [k, Array.isArray(obj[k]) ? obj[k][0] + obj[k][1] : obj[k]]; })
+      .filter(function (e) { return e[1] > 0 && (!filterFn || filterFn(e[0])); })
+      .sort(function (a, b) { return b[1] - a[1]; }).slice(0, n);
+  }
+  function barList(items, color, empty) {
+    if (!items.length) return '<p class="empty">' + (empty || L("مفيش بيانات في الفترة دي.", "No data in this period.")) + "</p>";
+    var max = Math.max.apply(null, items.map(function (i) { return i.a + (i.b || 0); }));
+    return '<ol class="bars">' + items.map(function (i) {
+      var w1 = (i.a / max) * 100, w2 = ((i.b || 0) / max) * 100;
+      return '<li><span class="lbl" title="' + esc(i.label) + '"><bdi>' + esc(i.label) + '</bdi></span><span class="track"><i style="width:' + w1.toFixed(1) + "%;background:var(--" + color + ')"></i>' +
+        (i.b ? '<i class="alt" style="width:' + w2.toFixed(1) + "%;background:var(--" + color + ')"></i>' : "") + '</span><span class="val">' + i.text + "</span></li>";
+    }).join("") + "</ol>";
+  }
+  function timeBars(pairs, nameFn, color, empty) {
+    return barList(pairs.map(function (e) { return { label: nameFn(e[0]), a: e[1], text: fmtT(e[1]) }; }), color, empty);
+  }
+  function countBars(pairs, nameFn, color, empty) {
+    return barList(pairs.map(function (e) { return { label: nameFn(e[0]), a: e[1], text: fmtN(e[1]) }; }), color, empty);
+  }
+  function card(title, body, cls) { return '<div class="card' + (cls ? " " + cls : "") + '"><h3>' + title + "</h3>" + body + "</div>"; }
+  function tile(cls, k, v, s) { return '<div class="tile ' + cls + '"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="s">' + s + "</div></div>"; }
+
+  /* ---------- sections ---------- */
+  function sectionVoice(t, cal) {
+    var s = t.v.s, tot = s.um + s.mu + s.df;
+    var stack = tot > 0
+      ? '<div class="stack" role="img" aria-label="' + L("توزيع الوقت", "Time split") + '">' +
+        '<i style="width:' + (s.um / tot * 100) + '%;background:var(--voice)"></i>' +
+        '<i style="width:' + (s.mu / tot * 100) + '%;background:var(--game)"></i>' +
+        '<i style="width:' + (s.df / tot * 100) + '%;background:var(--muted)"></i></div>' +
+        '<div class="legend"><span style="--c:var(--voice)">' + L("المايك مفتوح ", "Mic on ") + '<b>' + fmtT(s.um) + " (" + Math.round(s.um / tot * 100) + '%)</b></span>' +
+        '<span style="--c:var(--game)">' + L("ميوت ", "Muted ") + '<b>' + fmtT(s.mu) + '</b></span><span style="--c:var(--muted)">' + L("ديفين ", "Deafened ") + '<b>' + fmtT(s.df) + "</b></span></div>" +
+        '<p class="note">' + L("ديسكورد مبيقولش مين بيتكلم فعلاً، فالمايك المفتوح هو أقرب تقدير للتحدث. ميوت أو ديفين من السيرفر محسوبين ", "Discord does not say who is actually talking, so mic on is the closest estimate of speaking. Time muted or deafened by a server is counted as ") + fmtT(s.sv) + ".</p>"
+      : '<p class="empty">' + L("مفيش وقت فويس في الفترة دي.", "No voice time in this period.") + "</p>";
+    var wd = zeros(7);
+    cal.forEach(function (k) { var d = S.data.days[k]; if (d) wd[parseDay(k).getDay()] += d.v.t; });
+    var names = lang === "en" ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+    var hours = t.v.h.map(function (x) { return x; });
+    return '<section class="block" style="--dot:var(--voice)"><h2>' + L("الفويس", "Voice") + '</h2><div class="grid">' +
+      card(L("وقت الفويس يوم بيوم", "Voice time per day"), series(cal, function (d) { return d.v.t; }, "voice", "time")) +
+      card(L("المايك: مفتوح ولا ميوت", "Mic: on or muted"), stack) +
+      card(L("أكتر السيرفرات فويس", "Top servers by voice"), timeBars(top(t.v.g, 8), gName, "voice")) +
+      card(L("أكتر الرومات فويس", "Top channels by voice"), timeBars(top(t.v.c, 8), cName, "voice")) +
+      card(L("أكتر ناس قعدت معاهم فويس", "People you spent the most voice time with"), timeBars(top(t.v.w, 10), uName, "voice", L("مفيش ناس متسجلين. التتبع بيشوف بس اللي دخلوا أو غيّروا حاجة وانت شغال.", "No people recorded. Tracking only sees people who joined or changed something while you were on."))) +
+      card(L("ساعات اليوم", "Hours of the day"), '<div class="chart">' + columns(hours, hours.map(function (_, i) { return String(i); }), "voice", "time", 3) + "</div>") +
+      card(L("أيام الأسبوع", "Days of the week"), '<div class="chart">' + columns(wd, names, "voice", "time", 1) + "</div>", "wide") +
+      "</div></section>";
+  }
+
+  function sectionChat(t, cal) {
+    var dmPairs = Object.keys(t.m.dm).map(function (ch) { var e = t.m.dm[ch]; return { label: cName(ch), a: e[0], b: e[1], text: fmtN(e[0]) + " / " + fmtN(e[1]) }; })
+      .filter(function (i) { return i.a + i.b > 0; }).sort(function (x, y) { return (y.a + y.b) - (x.a + x.b); }).slice(0, 10);
+    return '<section class="block" style="--dot:var(--chat)"><h2>' + L("الشات", "Chat") + '</h2><div class="grid">' +
+      card(L("الرسائل اللي بعتها يوم بيوم", "Messages you sent per day"), series(cal, function (d) { return d.m.sent; }, "chat", "count")) +
+      card(L("الخاص: أرسلت / استلمت", "DMs: sent / received"), barList(dmPairs, "chat", L("مفيش رسايل خاص في الفترة دي.", "No DMs in this period.")) + '<p class="note">' + L("اللون الغامق اللي أرسلته، والفاتح اللي استلمته.", "Dark is what you sent, light is what you received.") + "</p>") +
+      card(L("أكتر السيرفرات شات", "Top servers by chat"), countBars(top(t.m.gs, 8), gName, "chat")) +
+      card(L("أكتر الرومات شات", "Top channels by chat"), countBars(top(t.m.gc, 8), cName, "chat")) +
+      card(L("أكتر ناس رديت عليهم", "People you replied to most"), countBars(top(t.m.rp, 8), uName, "chat", L("مفيش ردود في الفترة دي.", "No replies in this period."))) +
+      card(L("أكتر ناس ردوا عليا", "People who replied to you most"), countBars(top(t.m.rr, 8), uName, "chat", L("مفيش ردود عليك في الفترة دي.", "No replies to you in this period."))) +
+      card(L("ساعات اليوم", "Hours of the day"), '<div class="chart">' + columns(t.m.h, t.m.h.map(function (_, i) { return String(i); }), "chat", "count", 3) + "</div>") +
+      card(L("تفاصيل", "Details"), '<dl class="facts"><div><dt>' + L("حروف كتبتها", "Characters typed") + '</dt><dd>' + fmtN(t.m.chars) + '</dd></div><div><dt>' + L("مرفقات بعتها", "Attachments sent") + '</dt><dd>' + fmtN(t.m.att) + '</dd></div><div><dt>' + L("مرات اتعملك منشن", "Times you were mentioned") + '</dt><dd>' + fmtN(t.m.men) + "</dd></div></dl>") +
+      "</div></section>";
+  }
+
+  function sectionGames(t) {
+    var games = Object.keys(t.p).map(function (g) { return { g: g, v: t.p[g][0], o: t.p[g][1] }; })
+      .filter(function (x) { return x.v + x.o > 0; }).sort(function (a, b) { return (b.v + b.o) - (a.v + a.o); });
+    var body;
+    if (!games.length) body = '<p class="empty">' + L("مفيش ألعاب متسجلة في الفترة دي. لو بتلعب ومفيش حاجة بتظهر، افتح في ديسكورد Activity Privacy وفعّل عرض النشاط الحالي.", "No games recorded in this period. If you play and nothing shows up, open Activity Privacy in Discord and turn on showing your current activity.") + "</p>";
+    else {
+      var max = games[0].v + games[0].o;
+      body = games.slice(0, 15).map(function (x) {
+        var who = top(t.pw[x.g] || {}, 8);
+        var inner = who.length ? timeBars(who, uName, "game") : '<p class="empty">' + L("مفيش حد كان معاك في الفويس وانت بتلعب.", "Nobody was with you in voice while you played.") + "</p>";
+        return '<details class="game"><summary><span class="lbl"><bdi>' + esc(x.g) + '</bdi></span><span class="bars"><span class="track" style="display:flex">' +
+          '<i style="width:' + (x.v / max * 100).toFixed(1) + '%;background:var(--game)"></i><i class="alt" style="width:' + (x.o / max * 100).toFixed(1) + '%;background:var(--game)"></i></span></span>' +
+          '<span class="val" style="font-family:var(--f-num);font-size:12px;color:var(--muted)">' + fmtT(x.v + x.o) + "</span></summary>" +
+          '<div class="inner"><p class="note">' + L("في الفويس: ", "In voice: ") + fmtT(x.v) + L(" — برا الفويس: ", " — outside voice: ") + fmtT(x.o) + '</p><h3>' + L("مين كان معاك في الفويس وانت بتلعبها", "Who was with you in voice while you played it") + '</h3>' + inner + "</div></details>";
+      }).join("") + '<p class="note">' + L("اللون الغامق وقت اللعب وانت في الفويس، والفاتح برا الفويس. اضغط على لعبة تشوف مين كان معاك.", "Dark is play time while in voice, light is outside voice. Press a game to see who was with you.") + "</p>";
+    }
+    var music = top(t.mu, 8);
+    return '<section class="block" style="--dot:var(--game)"><h2>' + L("الألعاب والموسيقى", "Games & music") + '</h2><div class="grid">' +
+      card(L("الألعاب", "Games"), body) +
+      card(L("أكتر فنانين سمعتهم على Spotify", "Top artists you listened to on Spotify"), timeBars(music, function (a) { return a; }, "game", L("مفيش موسيقى متسجلة في الفترة دي.", "No music recorded in this period."))) +
+      "</div></section>";
+  }
+
+  function peopleRows(t) {
+    var m = {};
+    function get(id) { return m[id] || (m[id] = { id: id, name: uName(id), dmS: 0, dmR: 0, rp: 0, rr: 0, voice: 0, games: {} }); }
+    Object.keys(t.m.dm).forEach(function (ch) {
+      var info = S.names.dm && S.names.dm[ch];
+      if (info && info.t === 1 && info.u && info.u[0]) { var p = get(info.u[0]); p.dmS += t.m.dm[ch][0]; p.dmR += t.m.dm[ch][1]; }
+    });
+    Object.keys(t.m.rp).forEach(function (u) { get(u).rp += t.m.rp[u]; });
+    Object.keys(t.m.rr).forEach(function (u) { get(u).rr += t.m.rr[u]; });
+    Object.keys(t.v.w).forEach(function (u) { get(u).voice += t.v.w[u]; });
+    Object.keys(t.pw).forEach(function (g) { Object.keys(t.pw[g]).forEach(function (u) { var p = get(u); p.games[g] = (p.games[g] || 0) + t.pw[g][u]; }); });
+    return Object.keys(m).map(function (id) {
+      var p = m[id], best = "", bv = 0;
+      for (var g in p.games) if (p.games[g] > bv) { bv = p.games[g]; best = g; }
+      p.game = best; p.total = p.dmS + p.dmR + p.rp + p.rr + p.voice / 60;
+      return p;
+    });
+  }
+  function cols() {
+    return [
+      ["name", L("الاسم", "Name"), function (p) { return "<bdi>" + esc(p.name) + "</bdi>"; }, false],
+      ["voice", L("وقت فويس معاه", "Voice time together"), function (p) { return fmtT(p.voice); }, true],
+      ["dmS", L("رسايل بعتها", "Messages sent"), function (p) { return fmtN(p.dmS); }, true],
+      ["dmR", L("رسايل استلمتها", "Messages received"), function (p) { return fmtN(p.dmR); }, true],
+      ["rp", L("رديت عليه", "I replied"), function (p) { return fmtN(p.rp); }, true],
+      ["rr", L("رد عليا", "Replied to me"), function (p) { return fmtN(p.rr); }, true],
+      ["game", L("أكتر لعبة لعبتوها", "Most played game together"), function (p) { return p.game ? "<bdi>" + esc(p.game) + "</bdi>" : "—"; }, false]
+    ];
+  }
+  function renderPeopleTable() {
+    var COLS = cols(), t = S.cur, el = $("#peopleTable");
+    if (!t || !el) return;
+    var rows = peopleRows(t), f = S.filter.trim().toLowerCase();
+    if (f) rows = rows.filter(function (p) { return p.name.toLowerCase().indexOf(f) >= 0; });
+    var key = S.sortKey, dir = S.sortDir;
+    rows.sort(function (a, b) {
+      var x = a[key], y = b[key];
+      if (typeof x === "string") return dir * x.localeCompare(y);
+      return dir * ((x || 0) - (y || 0)) || b.total - a.total;
+    });
+    var shown = rows.slice(0, 40);
+    if (!rows.length) { el.innerHTML = '<p class="empty">' + (f ? L("مفيش حد بالاسم ده.", "Nobody with that name.") : L("مفيش ناس متسجلين في الفترة دي.", "No people recorded in this period.")) + "</p>"; return; }
+    el.innerHTML = '<div class="tablewrap"><table><thead><tr>' + COLS.map(function (c) {
+      var on = c[0] === key;
+      return '<th scope="col"><button type="button" data-sort="' + c[0] + '"' + (on ? ' aria-sort="' + (dir < 0 ? "descending" : "ascending") + '"' : "") + ">" + c[1] + (on ? (dir < 0 ? " ▾" : " ▴") : "") + "</button></th>";
+    }).join("") + "</tr></thead><tbody>" + shown.map(function (p) {
+      return "<tr>" + COLS.map(function (c) { return "<td" + (c[3] ? ' class="n"' : "") + ">" + c[2](p) + "</td>"; }).join("") + "</tr>";
+    }).join("") + "</tbody></table></div>" + (rows.length > shown.length ? '<p class="note">' + L("معروض أول ", "Showing the first ") + shown.length + L(" من ", " of ") + rows.length + ".</p>" : "");
+  }
+  function sectionPeople() {
+    return '<section class="block" style="--dot:var(--accent)"><h2>' + L("الأشخاص", "People") + '</h2><div class="card">' +
+      '<input class="search" id="peopleSearch" type="search" placeholder="' + L("دوّر بالاسم", "Search by name") + '" aria-label="' + L("بحث في الأشخاص", "Search people") + '" value="' + esc(S.filter) + '">' +
+      '<div id="peopleTable"></div><p class="note">' + L("الرسايل هنا للمحادثات الخاصة بين اتنين بس. اضغط على اسم العمود للترتيب.", "Messages here count only one-to-one DMs. Press a column name to sort.") + "</p></div></section>";
+  }
+
+  function snapshots(t, cal) {
+    var items = [];
+    var l = S.data.meta && S.data.meta.longest;
+    if (l && l.sec) items.push([L("أطول جلسة فويس (من أول التسجيل)", "Longest voice session (since tracking began)"), fmtT(l.sec) + L(" في ", " in ") + esc(cName(l.c))]);
+    var hMax = 0, hi = -1;
+    t.v.h.forEach(function (v, i) { if (v > hMax) { hMax = v; hi = i; } });
+    if (hi >= 0) items.push([L("ساعة الذروة في الفويس", "Peak voice hour"), hi + ":00 – " + ((hi + 1) % 24) + ":00"]);
+    var bestDay = "", bv = 0;
+    cal.forEach(function (k) { var d = S.data.days[k]; if (d && d.v.t > bv) { bv = d.v.t; bestDay = k; } });
+    if (bestDay) items.push([L("أكتر يوم فويس", "Busiest voice day"), bestDay + " (" + fmtT(bv) + ")"]);
+    var best = 0, run = 0;
+    cal.forEach(function (k) {
+      var d = S.data.days[k];
+      if (d && (d.v.t > 0 || d.m.sent > 0)) { run++; if (run > best) best = run; } else run = 0;
+    });
+    items.push([L("أطول سلسلة أيام متتالية", "Longest streak of active days"), best + L(" يوم", " days")]);
+    var first = {};
+    S.keys.forEach(function (k) { var w = S.data.days[k].v.w || {}; for (var u in w) if (w[u] > 0 && !first[u]) first[u] = k; });
+    var inR = {}; cal.forEach(function (k) { inR[k] = 1; });
+    var fresh = Object.keys(first).filter(function (u) { return inR[first[u]] && first[u] !== S.keys[0]; }).length;
+    items.push([L("ناس جداد قعدت معاهم فويس", "New people you spent voice time with"), fresh + L(" (من ", " (out of ") + Object.keys(t.v.w).length + L(" قعدت معاهم في الفترة)", " in this period)")]);
+    items.push([L("كاميرا / بث / ساوند بورد", "Camera / stream / soundboard"), fmtT(t.v.cam) + " / " + fmtT(t.v.str) + " / " + fmtN(t.v.snd) + L(" مرة", " times")]);
+    return '<section class="block"><h2 style="--dot:var(--muted)">' + L("لقطات", "Highlights") + '</h2><div class="card"><dl class="facts">' +
+      items.map(function (i) { return "<div><dt>" + i[0] + "</dt><dd>" + i[1] + "</dd></div>"; }).join("") + "</dl></div></section>";
+  }
+
+  /* ---------- page ---------- */
+  function renderRange() {
+    var RANGES = [["1", L("اليوم", "Today")], ["7", L("7 أيام", "7 days")], ["30", L("30 يوم", "30 days")], ["all", L("كل الفترة", "All time")]];
+    $("#range").setAttribute("aria-label", L("الفترة", "Range"));
+    $("#range").innerHTML = RANGES.map(function (r) { return '<button class="chip" type="button" data-range="' + r[0] + '" aria-pressed="' + (S.range === r[0]) + '">' + r[1] + "</button>"; }).join("");
+  }
+  function render() {
+    var cal = rangeInfo(S.range), t = sumDays(cal);
+    S.cur = t;
+    var dmSent = 0;
+    Object.keys(t.m.dm).forEach(function (c) { dmSent += t.m.dm[c][0]; });
+    var topGame = top(Object.keys(t.p).reduce(function (o, g) { o[g] = t.p[g][0] + t.p[g][1]; return o; }, {}), 1)[0];
+    var gameTotal = Object.keys(t.p).reduce(function (s, g) { return s + t.p[g][0] + t.p[g][1]; }, 0);
+    var tiles = '<div class="tiles">' +
+      tile("voice", L("وقت الفويس", "Voice time"), fmtT(t.v.t), fmtN(t.v.n) + L(" جلسة", " sessions") + (t.v.n ? L("، متوسطها ", ", average ") + fmtT(t.v.t / t.v.n) : "")) +
+      tile("chat", L("رسائل بعتّها", "Messages sent"), fmtN(t.m.sent), L("خاص ", "DMs ") + fmtN(dmSent) + L("، سيرفرات ", ", servers ") + fmtN(t.m.sent - dmSent)) +
+      tile("game", L("وقت الألعاب", "Game time"), fmtT(gameTotal), topGame ? L("الأكتر: ", "Most: ") + esc(topGame[0]) : L("مفيش ألعاب متسجلة", "No games recorded")) +
+      tile("", L("أيام فيها نشاط", "Active days"), fmtN(t._active), L("من ", "of ") + cal.length + L(" يوم", " days")) + "</div>";
+    $("#out").innerHTML = tiles + sectionVoice(t, cal) + sectionChat(t, cal) + sectionGames(t) + sectionPeople() + snapshots(t, cal);
+    renderPeopleTable();
+    var ps = $("#peopleSearch");
+    if (ps) ps.addEventListener("input", function () { S.filter = ps.value; renderPeopleTable(); });
+    renderRange();
+  }
+
+  function setData(data, sample) {
+    var keys = Object.keys(data.days || {}).sort();
+    S.data = data; S.keys = keys; S.sample = !!sample;
+    S.names = { u: (data.names && data.names.u) || {}, g: (data.names && data.names.g) || {}, c: (data.names && data.names.c) || {}, dm: (data.names && data.names.dm) || {} };
+    var ex = data.exported ? dayStr(new Date(data.exported)) : "";
+    S.anchor = ex && (!keys.length || ex >= keys[keys.length - 1]) ? ex : (keys[keys.length - 1] || dayStr(new Date()));
+    $("#banner").hidden = !sample;
+    updateSub();
+    render();
+  }
+  function updateSub() {
+    if (!S.data) return;
+    var nm = S.sample ? L("مثال", "Example") : (S.data.me && S.data.me.name) || "";
+    var me = nm ? nm + " · " : "";
+    $("#sub").textContent = me + (S.keys.length ? L("من ", "From ") + S.keys[0] + L(" إلى ", " to ") + S.anchor + " · " + S.keys.length + L(" يوم متسجل", " days recorded") : L("مفيش أيام متسجلة لسه", "No days recorded yet"));
+  }
+
+  /* ---------- importing ---------- */
+  function showImport(on) { $("#importPanel").hidden = !on; if (on) $("#paste").focus(); }
+  function tryImport(text) {
+    var msg = $("#importMsg");
+    msg.className = "msg";
+    var data;
+    try { data = JSON.parse(String(text).trim()); } catch (e) { msg.className = "msg bad"; msg.textContent = L("النص ده مش JSON سليم. اتأكد إنك نسخت التصدير كله.", "That text is not valid JSON. Make sure you copied the whole export."); return; }
+    if (!data || data.app !== "discord-stats" || !data.days || typeof data.days !== "object") { msg.className = "msg bad"; msg.textContent = L("ده مش تصدير Discord Stats.", "This is not a Discord Stats export."); return; }
+    try { var raw = JSON.stringify(data); if (raw.length < 4500000) localStorage.setItem("ds-data", raw); } catch (e) { /* storage is optional */ }
+    msg.textContent = "";
+    showImport(false);
+    setData(data, false);
+  }
+  $("#btnImport").addEventListener("click", function () { showImport($("#importPanel").hidden); if (!$("#importPanel").hidden) { $("#colorPanel").hidden = true; $("#btnColors").setAttribute("aria-expanded", "false"); } });
+  $("#btnClose").addEventListener("click", function () { showImport(false); });
+  $("#btnShow").addEventListener("click", function () { tryImport($("#paste").value); });
+  $("#file").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { $("#paste").value = ""; tryImport(r.result); };
+    r.readAsText(f);
+  });
+  document.addEventListener("click", function (e) {
+    var chip = e.target.closest && e.target.closest("[data-range]");
+    if (chip) { S.range = chip.getAttribute("data-range"); render(); return; }
+    var th = e.target.closest && e.target.closest("[data-sort]");
+    if (th) {
+      var k = th.getAttribute("data-sort");
+      if (S.sortKey === k) S.sortDir = -S.sortDir; else { S.sortKey = k; S.sortDir = k === "name" || k === "game" ? 1 : -1; }
+      renderPeopleTable();
+    }
+  });
+
+  /* ---------- language ---------- */
+  function applyStatic() {
+    var w = $("#wrap");
+    w.setAttribute("dir", lang === "en" ? "ltr" : "rtl");
+    w.setAttribute("lang", lang);
+    document.querySelectorAll("[data-ar]").forEach(function (el) { el.textContent = lang === "en" ? el.getAttribute("data-en") : el.getAttribute("data-ar"); });
+    document.querySelectorAll("[data-ar-aria]").forEach(function (el) { el.setAttribute("aria-label", lang === "en" ? el.getAttribute("data-en-aria") : el.getAttribute("data-ar-aria")); });
+    $("#btnLang").textContent = lang === "en" ? "عربي" : "English";
+    $("#btnLang").setAttribute("lang", lang === "en" ? "ar" : "en");
+    document.title = L("إحصائيات ديسكورد", "Discord stats");
+  }
+  function setLang(l) {
+    lang = l;
+    try { localStorage.setItem("ds-lang", l); } catch (e) { /* ignore */ }
+    applyStatic();
+    renderColorUi();
+    updateSub();
+    if (S.data) render();
+  }
+  $("#btnLang").addEventListener("click", function () { setLang(lang === "en" ? "ar" : "en"); });
+
+  /* ---------- colors ---------- */
+  var PRESETS = [
+    { id: "default", ar: "الأصلي", en: "Default", p: null },
+    { id: "ocean", ar: "محيط", en: "Ocean", p: { l: { accent: "#0b7bb5", voice: "#0e9f8c", chat: "#2f6fd6", game: "#e08a2b" }, d: { accent: "#5cc0f0", voice: "#3ed6c0", chat: "#7aa8ff", game: "#f5b25d" } } },
+    { id: "sunset", ar: "غروب", en: "Sunset", p: { l: { accent: "#d9482b", voice: "#d1447a", chat: "#b8501f", game: "#b98100" }, d: { accent: "#ff8a6b", voice: "#ff7eb0", chat: "#ff9a5c", game: "#ffd23f" } } },
+    { id: "forest", ar: "غابة", en: "Forest", p: { l: { accent: "#2f8a4b", voice: "#1f9d7a", chat: "#4c8c2b", game: "#b5832a" }, d: { accent: "#6fdc8c", voice: "#4fe0b0", chat: "#9be05c", game: "#ecc15a" } } },
+    { id: "violet", ar: "بنفسجي", en: "Violet", p: { l: { accent: "#7a45d6", voice: "#a23ec9", chat: "#5b4bd6", game: "#d6498f" }, d: { accent: "#b799ff", voice: "#d98cff", chat: "#9a90ff", game: "#ff8cc2" } } },
+    { id: "mono", ar: "رمادي", en: "Mono", p: { l: { accent: "#2b2f3a", voice: "#3f4757", chat: "#68718a", game: "#8a8f9c" }, d: { accent: "#d7dbe8", voice: "#aab2c6", chat: "#8e97ae", game: "#6f7790" } } }
+  ];
+  var MODES = [["auto", "تلقائي", "Auto"], ["light", "فاتح", "Light"], ["dark", "غامق", "Dark"]];
+  var KEYS = ["accent", "voice", "chat", "game"];
+  var OWN = ["--accent", "--voice", "--chat", "--game", "--bg", "--surface", "--surface2", "--line", "--fg", "--muted", "--on-accent"];
+  var C = { mode: "auto", preset: "default", custom: {} };
+  var root = document.documentElement;
+  var hostTheme = root.getAttribute("data-theme");
+  try { var sc = JSON.parse(localStorage.getItem("ds-colors") || "null"); if (sc && typeof sc === "object") { C.mode = sc.mode || "auto"; C.preset = sc.preset || "default"; C.custom = sc.custom || {}; } } catch (e) { /* ignore */ }
+
+  function hex(h) { var m = /^#?([0-9a-f]{6})$/i.exec(String(h).trim()); if (!m) return null; var n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function toHex(a) { return "#" + a.map(function (v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? "0" : "") + v.toString(16); }).join(""); }
+  function mix(a, b, t) { var x = hex(a), y = hex(b); return toHex([0, 1, 2].map(function (i) { return x[i] + (y[i] - x[i]) * t; })); }
+  function lum(h) { var c = hex(h); if (!c) return 0.5; var f = c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; }
+  function modeDark() {
+    if (C.mode === "dark") return true;
+    if (C.mode === "light") return false;
+    if (hostTheme === "dark") return true;
+    if (hostTheme === "light") return false;
+    return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  }
+  function saveColors() { try { localStorage.setItem("ds-colors", JSON.stringify(C)); } catch (e) { /* ignore */ } }
+
+  function applyColors() {
+    var st = root.style;
+    OWN.forEach(function (p) { st.removeProperty(p); });
+    st.removeProperty("color-scheme");
+    if (C.mode === "auto") { if (hostTheme) root.setAttribute("data-theme", hostTheme); else root.removeAttribute("data-theme"); }
+    else root.setAttribute("data-theme", C.mode);
+    var bg = C.custom.bg && hex(C.custom.bg) ? C.custom.bg : null;
+    var dark = bg ? lum(bg) < 0.4 : modeDark();
+    var pr = PRESETS.filter(function (x) { return x.id === C.preset; })[0];
+    if (pr && pr.p) { var v = pr.p[dark ? "d" : "l"]; KEYS.forEach(function (k) { st.setProperty("--" + k, v[k]); }); }
+    KEYS.forEach(function (k) { if (C.custom[k] && hex(C.custom[k])) st.setProperty("--" + k, C.custom[k]); });
+    if (bg) {
+      var fg = dark ? "#eceef7" : "#161824";
+      st.setProperty("--bg", bg);
+      st.setProperty("--fg", fg);
+      st.setProperty("--muted", mix(fg, bg, 0.42));
+      st.setProperty("--surface", mix(bg, "#ffffff", dark ? 0.05 : 0.65));
+      st.setProperty("--surface2", mix(bg, "#ffffff", dark ? 0.09 : 0.35));
+      st.setProperty("--line", mix(bg, fg, 0.14));
+      st.setProperty("color-scheme", dark ? "dark" : "light");
+    }
+    var acc = getComputedStyle(root).getPropertyValue("--accent").trim();
+    st.setProperty("--on-accent", lum(acc) > 0.38 ? "#14161f" : "#ffffff");
+    syncPickers();
+  }
+  function syncPickers() {
+    var cs = getComputedStyle(root);
+    KEYS.concat(["bg"]).forEach(function (k) {
+      var el = $("#c-" + k);
+      var val = cs.getPropertyValue("--" + k).trim();
+      if (el && hex(val) && document.activeElement !== el) el.value = val.length === 7 ? val : toHex(hex(val));
+    });
+  }
+  function renderColorUi() {
+    $("#modes").innerHTML = MODES.map(function (m) { return '<button class="btn" type="button" data-mode="' + m[0] + '" aria-pressed="' + (C.mode === m[0]) + '">' + L(m[1], m[2]) + "</button>"; }).join("");
+    $("#presets").innerHTML = PRESETS.map(function (x) {
+      var dark = modeDark(), v = x.p ? x.p[dark ? "d" : "l"] : null;
+      var dots = v ? KEYS.map(function (k) { return '<i style="background:' + v[k] + '"></i>'; }).join("") : '<i style="background:var(--accent)"></i><i style="background:var(--voice)"></i><i style="background:var(--chat)"></i><i style="background:var(--game)"></i>';
+      return '<button class="preset" type="button" data-preset="' + x.id + '" aria-pressed="' + (C.preset === x.id && !KEYS.some(function (k) { return C.custom[k]; })) + '"><span class="dots">' + dots + "</span>" + L(x.ar, x.en) + "</button>";
+    }).join("");
+  }
+  function colorsChanged() { saveColors(); applyColors(); renderColorUi(); }
+
+  $("#btnColors").addEventListener("click", function () {
+    var p = $("#colorPanel"); p.hidden = !p.hidden;
+    $("#btnColors").setAttribute("aria-expanded", String(!p.hidden));
+    if (!p.hidden) $("#importPanel").hidden = true;
+  });
+  $("#btnCloseColors").addEventListener("click", function () { $("#colorPanel").hidden = true; $("#btnColors").setAttribute("aria-expanded", "false"); });
+  $("#btnResetColors").addEventListener("click", function () { C = { mode: "auto", preset: "default", custom: {} }; colorsChanged(); });
+  $("#colorPanel").addEventListener("click", function (e) {
+    var m = e.target.closest && e.target.closest("[data-mode]");
+    if (m) { C.mode = m.getAttribute("data-mode"); colorsChanged(); return; }
+    var p = e.target.closest && e.target.closest("[data-preset]");
+    if (p) { C.preset = p.getAttribute("data-preset"); KEYS.forEach(function (k) { delete C.custom[k]; }); colorsChanged(); }
+  });
+  $("#colorPanel").addEventListener("input", function (e) {
+    var k = e.target && e.target.getAttribute && e.target.getAttribute("data-key");
+    if (!k) return;
+    C.custom[k] = e.target.value;
+    saveColors(); applyColors(); renderColorUi();
+  });
+  if (window.matchMedia) { try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { if (C.mode === "auto") { applyColors(); renderColorUi(); } }); } catch (e) { /* ignore */ } }
+
+  /* ---------- example data, shown until the real export is pasted ---------- */
+  function rng(seed) { return function () { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function sampleData() {
+    var r = rng(11), today = new Date(), days = {};
+    var users = { u1: "Ahmed", u2: "Sara", u3: "Omar", u4: "Mona", u5: "Karim", u6: "Laila", u7: "Youssef", u8: "Nour" };
+    var names = { u: users, g: { g1: "Gaming Hub", g2: "Study Group", g3: "Friends" }, c: { v1: "lounge", v2: "squad", v3: "study", c1: "general", c2: "memes", c3: "help", d1: "Ahmed", d2: "Sara", d3: "Omar" }, dm: { d1: { t: 1, u: ["u1"] }, d2: { t: 1, u: ["u2"] }, d3: { t: 1, u: ["u3"] } } };
+    var games = ["Valorant", "Minecraft", "Rocket League", "Chess.com"], artists = ["Amr Diab", "Fairuz", "Daft Punk", "Wegz"];
+    var uids = Object.keys(users);
+    function pick(a) { return a[Math.floor(r() * a.length)]; }
+    for (var i = 59; i >= 0; i--) {
+      var date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i), wk = date.getDay(), boost = wk === 5 || wk === 6 ? 1.5 : 1;
+      var d = emptyDay();
+      if (r() < 0.78) {
+        var sec = Math.round((1200 + r() * 11000) * boost), sv = pick([["g1", "v1"], ["g1", "v2"], ["g2", "v3"]]);
+        d.v.t = sec; d.v.g[sv[0]] = sec; d.v.c[sv[1]] = sec; d.v.n = 1 + Math.floor(r() * 3);
+        var um = Math.round(sec * (0.5 + r() * 0.3)), df = Math.round(sec * r() * 0.06);
+        d.v.s.um = um; d.v.s.df = df; d.v.s.mu = sec - um - df;
+        for (var h = 0; h < 24; h++) d.v.h[h] = 0;
+        var start = 17 + Math.floor(r() * 5), left = sec;
+        for (var q = 0; left > 0 && q < 24; q++) { var hh = (start + q) % 24, chunk = Math.min(left, 3600); d.v.h[hh] = chunk; left -= chunk; }
+        var mates = 1 + Math.floor(r() * 3);
+        for (var j = 0; j < mates; j++) { var u = pick(uids); d.v.w[u] = (d.v.w[u] || 0) + Math.round(sec * (0.4 + r() * 0.6)); }
+        if (r() < 0.2) d.v.cam = Math.round(sec * 0.1);
+        d.v.snd = Math.floor(r() * 5);
+        if (r() < 0.6) {
+          var g = pick(games), gs = Math.round(sec * (0.4 + r() * 0.6)), outS = r() < 0.4 ? Math.round(r() * 5000) : 0;
+          d.p[g] = [gs, outS];
+          d.pw[g] = {}; Object.keys(d.v.w).forEach(function (u) { d.pw[g][u] = Math.round(gs * 0.7); });
+        }
+      } else if (r() < 0.4) { d.p[pick(games)] = [0, Math.round(r() * 7000)]; }
+      if (r() < 0.55) d.mu[pick(artists)] = Math.round(r() * 5000);
+      var n = Math.round((20 + r() * 140) * (r() < 0.12 ? 0 : 1));
+      d.m.sent = n;
+      for (var k = 0; k < n; k++) { var hr = Math.min(23, Math.floor(10 + r() * 14)); d.m.h[hr]++; }
+      d.m.chars = n * 28; d.m.att = Math.floor(n / 15); d.m.men = Math.floor(r() * 4);
+      var rem = n;
+      ["d1", "d2", "d3"].forEach(function (c) { var s = Math.floor(rem * r() * 0.35); rem -= s; d.m.dm[c] = [s, Math.floor(s * (0.6 + r() * 0.9))]; });
+      var gsend = rem, a = Math.floor(gsend * 0.7);
+      if (gsend > 0) { d.m.gs.g1 = a; d.m.gs.g3 = gsend - a; d.m.gc.c1 = Math.floor(a * 0.6); d.m.gc.c2 = a - Math.floor(a * 0.6); d.m.gc.c3 = gsend - a; }
+      uids.slice(0, 4).forEach(function (u) { if (r() < 0.5) d.m.rp[u] = Math.floor(r() * 6); if (r() < 0.5) d.m.rr[u] = Math.floor(r() * 6); });
+      days[dayStr(date)] = d;
+    }
+    return { app: "discord-stats", v: 1, exported: today.getTime(), me: { id: "me", name: "Example" }, days: days, names: names, meta: { longest: { sec: 14400, c: "v2", g: "g1", t: 0 }, first: Object.keys(days)[0] } };
+  }
+
+  applyStatic();
+  applyColors();
+  renderColorUi();
+  var saved = null;
+  try { saved = localStorage.getItem("ds-data"); } catch (e) { /* ignore */ }
+  var loaded = false;
+  if (saved) { try { var parsed = JSON.parse(saved); if (parsed && parsed.app === "discord-stats") { setData(parsed, false); loaded = true; } } catch (e) { /* fall through to examples */ } }
+  if (!loaded) setData(sampleData(), true);
+})();
+</script>
+
+</body></html>
