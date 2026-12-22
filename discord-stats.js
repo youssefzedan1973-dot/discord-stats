@@ -1,6 +1,6 @@
 // @description Personal stats: messages and replies per person and server, voice time per server, call and friend, mute time, games and who you played with. Only counts are saved, never message text.
 // @version 1.0.0
-// @author you
+// @author SPIDER
 // @permissions gateway discord
 
 const settings = phoenix.settings.define({
