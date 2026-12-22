@@ -1,7 +1,7 @@
 // @description Personal stats: messages and replies per person and server, voice time per server, call and friend, mute time, games and who you played with. Only counts are saved, never message text.
-// @version 1.0.0
-// @author SPIDER
-// @permissions gateway discord
+// @version 1.1.2
+// @author you
+// @permissions gateway discord http
 
 const settings = phoenix.settings.define({
   messages: {
@@ -62,6 +62,57 @@ const settings = phoenix.settings.define({
     title: "Privacy",
     description:
       "Everything stays on this computer. Only counts and times are saved, never message text. People's names are saved so the stats can show them. If you are already in a voice channel when the plugin starts, counting begins at your next change (mute, unmute or move).",
+  },
+  headerDash: {
+    type: "switch",
+    title: "Header button: open the dashboard",
+    description: "A chart button in the chat header that opens the stats dashboard in your browser.",
+    default: true,
+    onChange() {
+      placeHeaderButtons();
+    },
+  },
+  dashIcon: {
+    type: "select",
+    title: "Dashboard button icon",
+    description: "Icons come from Discord itself. Pick the one that looks best.",
+    options: [
+      { value: "ic_mana_browser_link", label: "Web page with a link" },
+      { value: "ic_mana_browser", label: "Web page" },
+      { value: "ic_mana_grid_horizontal", label: "Grid" },
+      { value: "ic_mana_widgets_plus", label: "Widgets" },
+      { value: "ic_mana_collection", label: "Collection" },
+      { value: "ic_mana_quests_missions", label: "Missions" },
+      { value: "ic_mana_goal", label: "Goal" },
+    ],
+    default: "ic_mana_browser_link",
+    onChange() {
+      placeHeaderButtons();
+    },
+  },
+  exportIcon: {
+    type: "select",
+    title: "Export button icon",
+    options: [
+      { value: "ic_mana_cloud_upload", label: "Cloud upload" },
+      { value: "ic_mana_file_up", label: "File up" },
+      { value: "ic_mana_send_message", label: "Send" },
+      { value: "ic_mana_synchronize", label: "Sync" },
+      { value: "ic_mana_receipt", label: "Receipt" },
+    ],
+    default: "ic_mana_receipt",
+    onChange() {
+      placeHeaderButtons();
+    },
+  },
+  headerExport: {
+    type: "switch",
+    title: "Header button: copy the export",
+    description: "An upload button in the chat header that copies your stats export, ready to paste into the dashboard.",
+    default: true,
+    onChange() {
+      placeHeaderButtons();
+    },
   },
 });
 
@@ -587,8 +638,58 @@ for (const n of presenceNames) listen(n, (p) => onPresence(n, p));
   }
 })();
 
+// ---- header buttons ----------------------------------------------------------------------
+
+const DASHBOARD_URL = "https://youssefzedan1973-dot.github.io/discord-stats/DiscordStatsDashboard.html";
+let headerBtns = [];
+
+function openDashboard() {
+  try {
+    phoenix.ui.openUrl(DASHBOARD_URL);
+    toast("Dashboard opened. Use the export button, then paste into it.");
+  } catch (err) {
+    phoenix.log.warn("Could not open the dashboard:", String(err));
+    try {
+      phoenix.ui.copy(DASHBOARD_URL);
+      toast("Could not open the browser. Link copied: " + DASHBOARD_URL);
+    } catch (e2) {
+      toast("Could not open the dashboard");
+    }
+  }
+}
+
+function clearHeaderButtons() {
+  for (const b of headerBtns) {
+    try {
+      b();
+    } catch (err) {
+      // ignore
+    }
+  }
+  headerBtns = [];
+}
+
+function placeHeaderButtons() {
+  clearHeaderButtons();
+  if (typeof phoenix.ui.addHeaderButton !== "function") return;
+  const defs = [
+    [settings.headerDash, "res://" + (settings.dashIcon || "ic_mana_browser_link"), "Open stats dashboard", () => openDashboard()],
+    [settings.headerExport, "res://" + (settings.exportIcon || "ic_mana_receipt"), "Copy stats export for the dashboard", () => exportData()],
+  ];
+  for (const [on, icon, label, run] of defs) {
+    if (!on) continue;
+    try {
+      headerBtns.push(phoenix.ui.addHeaderButton({ icon, label, onPress: run }));
+    } catch (err) {
+      phoenix.log.warn("Could not add a header button:", String(err));
+    }
+  }
+}
+placeHeaderButtons();
+
 phoenix.onUnload(() => {
   alive = false;
+  clearHeaderButtons();
   account();
   endSession(Date.now());
   flush();
